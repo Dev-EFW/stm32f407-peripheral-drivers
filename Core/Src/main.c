@@ -23,6 +23,9 @@
 /* USER CODE BEGIN Includes */
 //#include "lcd.h"
 #include  "lcd_i2c.h"
+#include "lcd.h"
+#include "tim2.h"
+#include "usart2.h"
 #include <stdio.h>
 /* USER CODE END Includes */
 
@@ -41,6 +44,8 @@
 
 /* USER CODE END PM */
 char buf[16];
+//uint16_t seconds = 0;
+extern volatile uint32_t seconds;
 /* Private variables ---------------------------------------------------------*/
 I2C_HandleTypeDef hi2c1;
 
@@ -102,18 +107,28 @@ int main(void)
   MX_I2C1_Init();
   MX_SPI1_Init();
   MX_TIM3_Init();
+  HAL_TIM_Base_Start_IT(&htim3);
   MX_UART4_Init();
   /* USER CODE BEGIN 2 */
 //  HAL_TIM_PWM_Start(&htim3, TIM_CHANNEL_4);
 //  __HAL_TIM_SET_COMPARE(&htim3, TIM_CHANNEL_4, 30);
 //  LCD_Init();
-//
+//  tim2_Init();
+//  usart2_Init();
+
+//  HAL_Delay(1000); //added delay so that the clock can settle and we dot get garbage values
+
+//  usart2_send_string("qwerty\r\n");
+
 //  LCD_SetCursor(0, 0);
 //  LCD_PrintLine1("4-BIT WORKING");
 //
 //  LCD_SetCursor(1, 0);
 //  sprintf(buf,"DATE:20-03-2026");
 //  LCD_PrintLine2(buf);
+
+  usart2_send_string("USART2 Working\r\n");
+  uint32_t last = 0;
 
   LCD_I2C_Init(&hi2c1);
 
@@ -154,10 +169,55 @@ int main(void)
 	  LCD_I2C_SendCommand(LCD_CMD_SHIFT_DISP_R);
 	  HAL_Delay(1000);
 
+      HAL_GPIO_TogglePin(Blue_LD_GPIO_Port, Blue_LD_Pin);
+	  HAL_Delay(1000);
+
+	  if (seconds != last)
+	  {
+		  last = seconds;
+
+		  char msg[32];
+		  snprintf(msg, sizeof(msg), "Counter: %ld sec\r\n", seconds);
+		  HAL_GPIO_TogglePin(Green_LD_GPIO_Port, Green_LD_Pin);
+		  usart2_send_string(msg);
+
+		  if(last >= 60)
+		  {
+			  TIM2->CR1 &= ~TIM_CR1_CEN;
+			  usart2_send_string("Timer stopped at count at 60sec\r\n");
+		  }
+	  }
+
+//	  uint8_t c;
+//	  if (usart2_receive(&c))
+//	  {
+//		  usart2_transmit(c);
+//	  }
+	 // uint8_t c = usart2_receive();//to verify if both the tx and rx is working->
+	 // usart2_transmit(c);//if it echos back then USART2 is working
+
+
+
     /* USER CODE BEGIN 3 */
   }
   /* USER CODE END 3 */
 }
+//void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
+//{
+//	if(htim->Instance == TIM3)
+//	{
+//		if(seconds >= 60)
+//			return;
+//
+//		seconds++;
+//
+//		char msg[32];
+//		int len = sprintf(msg, "Time: %d sec\r\n", seconds);
+//		HAL_GPIO_TogglePin(Green_LD_GPIO_Port, Green_LD_Pin);
+//		HAL_UART_Transmit(&huart4, (uint8_t*)msg, len, 1000);
+//		usart2_send_string(msg);
+//	}
+//}
 
 /**
   * @brief System Clock Configuration
